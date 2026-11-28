@@ -1,25 +1,38 @@
 #requires -Version 5.1
 
 function git-profile {
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, PositionalBinding = $false)]
     param(
         [Parameter(Position = 0)]
-        [ValidateSet('list', 'add', 'edit', 'remove', 'current', 'use', 'check', 'status', 'audit', 'help')]
+        [ValidateSet('list', 'add', 'edit', 'remove', 'current', 'start', 'use', 'check', 'status', 'audit', 'help')]
         [string]$Action = 'help',
 
         [Parameter(Position = 1)]
         [string]$Profile,
 
-        [switch]$Auto
+        [switch]$Auto,
+
+        [string]$Repository
     )
 
+    $bindRepository = $PSBoundParameters.ContainsKey('Repository')
+    $start = $Action -eq 'start'
+    if ($start -and $PSBoundParameters.ContainsKey('Profile')) {
+        throw 'Run git-profile start inside the repository without a profile argument.'
+    }
     if ($Auto -and ($Action -ne 'use' -or $PSBoundParameters.ContainsKey('Profile'))) {
         throw 'Use -Auto with git-profile use and omit the profile label.'
+    }
+    if ($bindRepository -and ($Action -ne 'use' -or $Auto -or -not $Profile -or
+        $Repository -notmatch '\A[a-z0-9-]+/[a-z0-9_.-]+\z')) {
+        throw 'Use -Repository OWNER/REPO with git-profile use PROFILE.'
     }
 
     if ($Action -eq 'help') {
         Write-Host 'Git Swapping (development)' -ForegroundColor Cyan
         Write-Host 'Usage: git-profile list | current | use PROFILE | use -Auto | check | status'
+        Write-Host 'Prepare the current repository: git-profile start [-WhatIf]'
+        Write-Host 'Collaborate: git-profile use PROFILE -Repository OWNER/REPO [-WhatIf]'
         Write-Host 'Audit repositories: git-profile audit [FOLDER]'
         Write-Host 'Preview: git-profile use PROFILE -WhatIf | use -Auto -WhatIf'
         Write-Host 'Manage profiles: git-profile add PROFILE | edit PROFILE | remove PROFILE'
@@ -67,6 +80,15 @@ function git-profile {
     if ($Action -eq 'use' -and -not $Auto -and (-not $Profile -or -not $profiles.ContainsKey($Profile))) {
         throw 'Profile not found. Run git-profile list.'
     }
+    function Write-ProfileStartSummary($Label, $Target, $PushUrl) {
+        git-profile check 6>$null
+        $branch = Invoke-ProfileGit @('symbolic-ref', '--quiet', '--short', 'HEAD') -AllowMissing
+        if (-not $branch) { $branch = '(detached HEAD)' }
+        Write-Host "Repository : $Target"
+        Write-Host "Profile    : $Label"
+        Write-Host "Branch     : $branch"
+        Write-Host "Push URL   : $PushUrl"
+    }
     function Invoke-RepositoryProfile {
         param($AuditResult)
 
@@ -80,7 +102,7 @@ function git-profile {
             $AuditResult.NextAction = 'Check the .git entry in this folder against git rev-parse --show-toplevel.'
             throw 'Git resolved a different working tree for this folder.'
         }
-        if ($Action -eq 'use') {
+        if ($Action -eq 'use' -or $start) {
             $gitConfigPath = Get-ProfileConfigPath
             $originalConfig = [IO.File]::ReadAllBytes($gitConfigPath)
         }
@@ -94,7 +116,27 @@ function git-profile {
             throw 'Configure origin with one fetch URL and at most one explicit push URL.'
         }
         $origin = Get-ProfileRemote $rawFetch[0]
-        $expectedProfile = $profiles.psbase.Keys | Where-Object { $profiles[$_].GitHub -eq $origin.Owner }
+        $originRepository = if ($origin) { "$($origin.Owner)/$($origin.Repo)" }
+        $bindings = @(Get-ProfileGitValues @('config', '--local', '--no-includes', '--null', '--get-all', 'gitswapping.collaboration'))
+        $bindingIssue = $null
+        $expectedAccount = $origin.Owner
+        if ($bindings.Count) {
+            $expectedAccount = $null
+            if ($bindings.Count -ne 1 -or $bindings[0] -notmatch '\A(?<Account>[a-z0-9-]+)@(?<Repository>[a-z0-9-]+/[a-z0-9_.-]+)\z') {
+                $bindingIssue = 'The local collaboration binding is invalid.'
+            }
+            elseif ($Matches.Repository -ne $originRepository) {
+                $bindingIssue = 'The local collaboration binding no longer matches the repository in origin.'
+            }
+            else {
+                $expectedAccount = $Matches.Account
+            }
+        }
+        $expectedProfile = $profiles.psbase.Keys | Where-Object { $profiles[$_].GitHub -eq $expectedAccount }
+        if ($bindings.Count -and -not $bindingIssue -and -not $expectedProfile) {
+            $bindingIssue = 'No saved profile matches the GitHub account in the local collaboration binding.'
+        }
+        $bindHint = "Run git-profile use PROFILE -Repository $originRepository -WhatIf with the intended profile."
         if ($AuditResult) { $AuditResult.Profile = $expectedProfile }
         $fetch = @(Invoke-ProfileGit @('remote', 'get-url', '--all', 'origin'))
         $push = @(Invoke-ProfileGit @('remote', 'get-url', '--push', '--all', 'origin'))
@@ -117,31 +159,75 @@ function git-profile {
             Write-Host "Profile : $(if ($matchedProfile) { $matchedProfile } else { 'no match' })"
             if ($Action -eq 'current') { return }
             Write-Host "Expected profile : $(if ($expectedProfile) { $expectedProfile } else { 'no match' })"
+            if ($bindings.Count -and -not $bindingIssue) {
+                Write-Host "Collaboration : $expectedAccount at $originRepository"
+            }
         }
 
-        if ($Action -eq 'use') {
+        if ($Action -eq 'use' -or $start) {
             if (-not $origin) { Assert-ProfileDestination $origin }
-            if ($Auto) {
+            if ($bindRepository -and $Repository -ne $originRepository) {
+                throw "The requested repository does not match origin ($originRepository)."
+            }
+            if (-not $bindRepository -and $bindingIssue) { throw "$bindingIssue $bindHint" }
+            if ($start) {
+                foreach ($remote in $parsed) { Assert-ProfileDestination $remote $origin.Owner $origin.Repo }
+                $pushSetting = Get-ProfilePushRemote
+                if ($pushSetting.Value -cne 'origin') {
+                    throw "The default push remote differs from origin. Review $($pushSetting.Source)."
+                }
+                $Profile = $expectedProfile
+                if (-not $Profile) {
+                    Write-Host "Repository : $originRepository"
+                    $labels = @($profiles.psbase.Keys | Sort-Object)
+                    for ($index = 0; $index -lt $labels.Count; $index++) {
+                        $label = $labels[$index]
+                        Write-Host "  $($index + 1). $label ($($profiles[$label].GitHub))"
+                    }
+                    $choice = ([string](Read-Host 'Select a profile number, or press Enter to cancel')).Trim()
+                    if (-not $choice) { return }
+                    $number = 0
+                    if (-not [int]::TryParse($choice, [ref]$number) -or $number -lt 1 -or $number -gt $labels.Count) {
+                        throw "Enter a profile number from 1 to $($labels.Count)."
+                    }
+                    $Profile = $labels[$number - 1]
+                    $bindRepository = $true
+                }
+            }
+            elseif ($Auto) {
                 if (-not $expectedProfile) {
-                    throw "No profile is configured for owner '$($origin.Owner)'. Run git-profile list or add a profile."
+                    throw "No profile is configured for owner '$($origin.Owner)'. $bindHint"
                 }
                 $Profile = $expectedProfile
             }
             $p = $profiles[$Profile]
-            foreach ($remote in $parsed) { Assert-ProfileDestination $remote $p.GitHub $origin.Repo }
-            if ($Auto -and (Get-ProfilePushRemote).Value -cne 'origin') {
-                throw 'Automatic selection requires origin as the default push remote. Run git-profile status to find the overriding setting.'
+            if (-not $bindRepository -and $p.GitHub -ne $expectedAccount) {
+                throw "Profile '$Profile' does not match the expected account for origin. $bindHint"
+            }
+            foreach ($remote in $parsed) { Assert-ProfileDestination $remote $origin.Owner $origin.Repo }
+            if (-not $start -and ($Auto -or $bindRepository -or $bindings.Count) -and (Get-ProfilePushRemote).Value -cne 'origin') {
+                throw 'This profile requires origin as the default push remote. Run git-profile status to find the overriding setting.'
+            }
+            if ($start -and -not $bindRepository -and $name -ceq $p.Name -and $email -ceq $p.Email -and
+                -not @($parsed | Where-Object { $_.Account -ne $p.GitHub }).Count) {
+                Write-ProfileStartSummary $Profile $originRepository $push[0]
+                return
             }
 
             $planned = Get-ProfileUsePlan $gitConfigPath $rawFetch $rawPush $origin $p
             $settings = $planned.Settings
-            if ($WhatIfPreference) {
+            if ($WhatIfPreference -or $start) {
                 Write-Host "Profile : $Profile"
+                if ($bindRepository -or $bindings.Count) {
+                    Write-Host "Collaboration : $($p.GitHub) at $originRepository"
+                }
                 Write-Host "Name    : $name -> $($p.Name)"
                 Write-Host "Email   : $email -> $($p.Email)"
                 Write-Host "Origin fetch : $($fetch[0]) -> $($planned.Fetch)"
                 Write-Host "Origin push  : $($push[0]) -> $($planned.Push)"
             }
+            if ($start -and -not $WhatIfPreference -and
+                ([string](Read-Host 'Apply these changes? [y/N]')).Trim() -notmatch '^y(?:es)?$') { return }
             if (-not $PSCmdlet.ShouldProcess($gitConfigPath, "Apply profile '$Profile'")) { return }
 
             $lockPath = $gitConfigPath + '.lock'
@@ -160,6 +246,9 @@ function git-profile {
                 foreach ($key in $settings.Keys) {
                     $null = Invoke-ProfileGit @('config', '--file', $lockPath, '--', $key, $settings[$key])
                 }
+                if ($bindRepository) {
+                    $null = Invoke-ProfileGit @('config', '--file', $lockPath, '--replace-all', 'gitswapping.collaboration', "$($p.GitHub)@$originRepository")
+                }
                 $null = Test-ProfileUrls -Settings $settings -Fetch $rawFetch[0] -Push $rawPush[0] -Origin $origin -Account $p.GitHub
                 [IO.File]::Replace($lockPath, $gitConfigPath, [NullString]::Value)
                 $ownsLock = $false
@@ -168,6 +257,10 @@ function git-profile {
                 if ($ownsLock -and (Test-Path -LiteralPath $lockPath)) {
                     [IO.File]::Delete($lockPath)
                 }
+            }
+            if ($start) {
+                Write-ProfileStartSummary $Profile $originRepository $planned.Push
+                return
             }
             Write-Host "PROFILE CONFIGURED: $Profile" -ForegroundColor Green
             Write-Host "Name   : $($p.Name)"
@@ -183,9 +276,9 @@ function git-profile {
             $nextAction = 'Review origin and configure a GitHub HTTPS URL.'
             $issues.Add('Configure origin with a GitHub HTTPS URL without credentials, query strings, or fragments.')
         }
-        elseif (-not $expectedProfile) {
-            $nextAction = "Check the owner of origin and the saved profiles with git-profile list."
-            $issues.Add("No profile is configured for owner '$($origin.Owner)'. Run git-profile list or add a profile.")
+        elseif ($bindingIssue -or -not $expectedProfile) {
+            $reason = if ($bindingIssue) { $bindingIssue } else { "No profile is configured for owner '$($origin.Owner)'." }
+            $issues.Add("$reason $bindHint")
         }
 
         $pushSetting = Get-ProfilePushRemote
@@ -200,12 +293,12 @@ function git-profile {
         elseif ($Action -eq 'status') { Write-Host 'Default push remote : origin' }
 
         $p = if ($expectedProfile) { $profiles[$expectedProfile] }
-        if ($p) {
-            $applyHint = if (-not $AuditResult) { " Run git-profile use $expectedProfile." }
+        $applyHint = if ($p -and -not $AuditResult) { " Run git-profile use $expectedProfile." }
+        if ($origin) {
             foreach ($remote in $parsed) {
                 try {
-                    Assert-ProfileDestination $remote $p.GitHub $origin.Repo
-                    if ($remote.Account -ne $p.GitHub) {
+                    Assert-ProfileDestination $remote $origin.Owner $origin.Repo
+                    if ($p -and $remote.Account -ne $p.GitHub) {
                         $needsProfile = $true
                         $issues.Add("The username in an origin URL does not match '$($p.GitHub)'.$applyHint")
                     }
@@ -215,6 +308,9 @@ function git-profile {
                     $issues.Add($_.Exception.Message)
                 }
             }
+            if (-not $p -and -not $nextAction) { $nextAction = $bindHint }
+        }
+        if ($p) {
             if ($name -cne $p.Name -or $email -cne $p.Email) {
                 $needsProfile = $true
                 $issues.Add("The local identity differs from profile '$expectedProfile'.$applyHint")

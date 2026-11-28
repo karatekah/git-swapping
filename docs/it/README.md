@@ -18,12 +18,12 @@ Profili Git per repository da PowerShell.
 
 ---
 
-Assegna un profilo una volta e lavora in ogni progetto con la sua identità locale. **Alfa sperimentale:** un account GitHub per proprietario, remoti HTTPS e controlli espliciti.
+Assegna un profilo una volta e lavora in ogni progetto con la sua identità locale. **Alfa sperimentale:** remoti GitHub via HTTPS, configurazione locale e controlli espliciti.
 
 ## Funzioni dell'alfa
 
 - Identità locale con `user.name` e `user.email`, mantenendo la configurazione globale.
-- Verifica del proprietario prima di applicare un profilo: progetti personali e universitari restano separati.
+- Selezione del profilo in base al proprietario o associazione esplicita a un repository condiviso nella versione di sviluppo.
 - Controllo degli URL di fetch e push, aggiornando anche un `pushurl` esplicito. Devono indicare lo stesso repository.
 - Modifiche preparate sotto lock e sostituzione atomica della configurazione, evitando aggiornamenti parziali.
 - Errori espliciti per comandi Git falliti, remoti mancanti, URL incompatibili e identità in conflitto.
@@ -46,21 +46,45 @@ cd git-swapping
 git-profile list
 ```
 
-Il programma di installazione chiede un'etichetta per ciascun profilo, il nome e l'indirizzo email per i commit e il nome utente GitHub. Puoi usare etichette come `personal` o `lavoro`. Il nome utente GitHub deve corrispondere al proprietario del repository. Per i commit puoi usare un indirizzo `noreply` di GitHub.
+Il programma di installazione chiede un'etichetta per ciascun profilo, il nome e l'indirizzo email per i commit e il nome utente GitHub. Puoi usare etichette come `personal` o `lavoro`. Per i commit puoi usare un indirizzo `noreply` di GitHub.
 
 Il comando è disponibile nella sessione corrente e nelle successive sessioni dello stesso host di PowerShell. Esegui lo script in ogni edizione o host che usi. Se `profiles.psd1` esiste, lo script riutilizza gli account e salva una copia del profilo di PowerShell prima di modificarlo.
 
-In un progetto personale:
+## Lavorare in un repository di tua proprietà
+
+Se il progetto esiste già su GitHub, esegui `git clone URL_HTTPS` ed entra nella directory del clone. Git configura `origin` durante la clonazione. Per un nuovo progetto locale, crea prima un repository vuoto su GitHub con l'account che vuoi usare. Nella directory del progetto, sostituisci l'URL di esempio con il tuo:
 
 ```powershell
-cd C:\percorso\progetto-personale
-git-profile use -Auto -WhatIf
-git-profile use -Auto
-git-profile status
-git fetch origin
+git init -b main
+git remote add origin https://github.com/tuo-account/progetto.git
 ```
 
-`-Auto` sceglie il profilo il cui nome utente GitHub corrisponde al proprietario di `origin`. Richiede URL compatibili per fetch e push e `origin` come remoto di push predefinito. Per scegliere manualmente, esegui `git-profile use personal` o usa l'etichetta che hai configurato. Ogni repository conserva la propria configurazione quando cambi cartella.
+Nella versione di sviluppo, esegui `git-profile start` nel repository prima del primo commit. Git Swapping seleziona il profilo del proprietario di `origin`, mostra le modifiche previste e chiede conferma prima di salvarle. Mostra il repository, il profilo, il branch corrente e l'URL di push. Per pubblicare un nuovo progetto su `main`, sostituisci `README.md` con i file che hai creato.
+
+```powershell
+git-profile start
+git add README.md
+git commit -m "Initial commit"
+git push -u origin main
+```
+
+## Lavorare come collaboratore
+
+Accetta l'invito su GitHub con l'account che userai, oppure verifica che abbia già il permesso di scrittura. Clona il repository condiviso tramite HTTPS ed entra nella directory. Se hai già il clone, apri quella directory ed esegui `git-profile start`.
+
+```powershell
+git clone https://github.com/organizzazione/progetto.git
+cd progetto
+git-profile start
+```
+
+La prima volta, scegli il profilo con accesso al repository e digita `y` per confermare le modifiche mostrate. In seguito il comando riutilizza il profilo del clone e chiede conferma solo se ci sono modifiche da salvare. Premi Invio per annullare. Se cloni un repository privato e il gestore delle credenziali ha più account, inserisci il nome utente prima di `@github.com` nell'URL di clonazione per indicare l'account da usare.
+
+`start` mantiene il branch corrente. Se sei su `main` e il progetto consente il push diretto, crea i commit ed esegui `git push origin main`. Se richiede una pull request, crea un branch con `git switch -c fix-login`, crea i commit, pubblica il branch con `git push -u origin fix-login` e apri la pull request. Se hai accesso in lettura e il progetto permette i fork, clona il tuo fork e preparalo come un repository di tua proprietà.
+
+## Applicare un profilo esplicitamente
+
+`git-profile use -Auto -WhatIf` mostra l'anteprima per il profilo di collaborazione salvato o per il profilo del proprietario di `origin`. `git-profile use -Auto` lo applica direttamente. Usa `git-profile use personal` per indicare il profilo oppure `git-profile use lavoro -Repository organizzazione/progetto` per associare esplicitamente l'account di collaborazione. Se cambia il repository in `origin`, `start` si ferma per consentirti di controllare la destinazione e associare nuovamente l'account corretto. `git-profile status` mostra la diagnostica locale completa.
 
 ## Comandi
 
@@ -72,10 +96,12 @@ git fetch origin
 | `git-profile edit PROFILO` | Modificare un profilo salvato. Premi Invio per mantenere il valore di un campo |
 | `git-profile remove PROFILO` | Rimuovere un profilo salvato dopo aver confermato |
 | `git-profile current` | Mostrare l'identità locale e gli URL effettivi di fetch e push di `origin` |
+| `git-profile start` | Preparare il repository corrente e confermare le modifiche locali |
 | `git-profile use PROFILO` | Verificare e applicare il profilo scelto al repository |
-| `git-profile use -Auto` | Scegliere e applicare il profilo in base al proprietario di `origin` |
+| `git-profile use PROFILO -Repository PROPRIETARIO/REPO` | Applicare e salvare un profilo di collaborazione per questo clone |
+| `git-profile use -Auto` | Applicare il profilo di collaborazione salvato o scegliere in base al proprietario di `origin` |
 | `git-profile use -Auto -WhatIf` | Vedere il profilo, l'identità e gli URL effettivi prima di salvare. Funziona anche con un profilo esplicito |
-| `git-profile check` | Verificare il profilo, il proprietario e gli URL di `origin`, il remoto predefinito per il push e le identità effettive di autore e committer |
+| `git-profile check` | Verificare il profilo atteso, le destinazioni di `origin`, il remoto predefinito per il push e le identità effettive di autore e committer |
 | `git-profile status` | Mostrare il profilo atteso, le identità effettive e la provenienza delle impostazioni in conflitto |
 | `git-profile audit [CARTELLA]` | Controllare ricorsivamente il profilo atteso e i problemi di configurazione di ogni albero di lavoro Git |
 
@@ -121,7 +147,7 @@ I test coprono entrambi i profili, ripetizione, proprietario errato, URL push se
 ## Documentazione e prossimi passi
 
 - [Ambito e verifica dell'alfa.3](../releases/v0.1.0-alpha.3.md) · [Changelog](../../CHANGELOG.md).
-- Prossimi passi: riscontri su altri PC Windows e associazioni dei proprietari più flessibili. SSH e altri provider richiedono una progettazione specifica dell'autenticazione.
+- Prossimi passi per provare il flusso su altri PC Windows. SSH e altri provider richiedono una progettazione specifica dell'autenticazione.
 
 Se sposti o rinomini la copia, esegui `install.ps1` dalla nuova posizione. Salva una copia di `profiles.psd1` prima di eliminare il repository perché Git esclude il file.
 

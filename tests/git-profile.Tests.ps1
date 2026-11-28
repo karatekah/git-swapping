@@ -253,6 +253,121 @@ try {
         Assert-Fails { git-profile use -Auto } 'default push remote'
         Assert-True ((Get-ConfigSnapshot) -eq $before) 'Auto wrote config despite a conflicting push destination.'
     }
+    Test-Case 'collaboration preview and apply keep the selected account local to the clone' {
+        New-TestRepo 'https://github.com/example-org/demo.git'
+        $null = Invoke-TestGit @('config', '--local', 'remote.origin.pushurl', 'https://personal-user@github.com/example-org/demo.git')
+        $before = Get-ConfigSnapshot
+        Assert-Fails { git-profile use unsa } 'does not match the expected account'
+        $preview = (git-profile use unsa -Repository Example-Org/Demo -WhatIf 6>&1) -join "`n"
+        Assert-True ($preview -match 'Collaboration : university-user at example-org/demo' -and
+            $preview -match 'university-user@github.com/example-org/demo\.git') 'Preview did not show the account and destination.'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'Collaboration preview changed Git configuration.'
+
+        git-profile use unsa -Repository example-org/demo 6>$null
+        foreach ($direction in @(@(), @('--push'))) {
+            $url = Invoke-TestGit (@('remote', 'get-url') + $direction + @('origin'))
+            Assert-True ($url -ceq 'https://university-user@github.com/example-org/demo.git') 'The changed URL has the wrong account or repository.'
+        }
+        $status = (git-profile status 6>&1) -join "`n"
+        Assert-True ($status -match 'Expected profile : unsa' -and $status -match 'Collaboration : university-user at example-org/demo') 'Status missed the saved collaboration.'
+        git-profile check 6>$null
+        $null = Invoke-TestGit @('config', '--local', 'user.email', 'wrong@example.com')
+        $row = git-profile audit .
+        Assert-True ($row.Profile -eq 'unsa' -and $row.Result -eq 'Review' -and
+            $row.NextAction -ceq 'git-profile use -Auto -WhatIf') 'Audit missed a validated repair for the bound profile.'
+        git-profile use -Auto 6>$null
+        Assert-True ((git-profile audit .).Result -eq 'OK') 'Auto did not restore the bound profile.'
+        Assert-Fails { git-profile use personal } 'does not match the expected account'
+
+        New-TestRepo 'https://university-user@github.com/example-org/demo.git'
+        $null = Invoke-TestGit @('config', '--global', 'gitswapping.collaboration', 'university-user@example-org/demo')
+        try { Assert-Fails { git-profile use -Auto } 'No profile is configured' }
+        finally { $null = Invoke-TestGit @('config', '--global', '--unset', 'gitswapping.collaboration') }
+    }
+    Test-Case 'stale collaboration requires reconfirmation even for a recognized owner' {
+        New-TestRepo 'https://github.com/example-org/demo.git'
+        git-profile use unsa -Repository example-org/demo 6>$null
+        $null = Invoke-TestGit @('remote', 'set-url', 'origin', 'https://github.com/personal-user/demo.git')
+        $before = Get-ConfigSnapshot
+        Assert-Fails { git-profile use -Auto } 'binding no longer matches'
+        Assert-Fails { git-profile use personal } 'binding no longer matches'
+        Assert-Fails { git-profile status 6>$null } 'binding no longer matches'
+        $row = git-profile audit .
+        Assert-True ($row.Result -eq 'Review' -and -not $row.Profile -and
+            $row.NextAction -match '-Repository personal-user/demo -WhatIf') 'Audit did not ask for explicit reconfirmation.'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'Stale binding checks modified Git configuration.'
+
+        git-profile use personal -Repository personal-user/demo 6>$null
+        git-profile check 6>$null
+        $null = Invoke-TestGit @('config', '--local', 'gitswapping.collaboration', 'missing-user@personal-user/demo')
+        Assert-Fails { git-profile use -Auto } 'No saved profile matches'
+        Assert-Fails { git-profile check } 'No saved profile matches'
+    }
+    Test-Case 'collaboration refuses mismatched destinations and push overrides without writing' {
+        New-TestRepo 'https://github.com/example-org/demo.git'
+        $before = Get-ConfigSnapshot
+        Assert-Fails { git-profile use -Auto -Repository example-org/demo } 'Use -Repository'
+        Assert-Fails { git-profile use unsa -Repository https://github.com/example-org/demo } 'Use -Repository'
+        Assert-Fails { git-profile use unsa -Repository example-org/other } 'does not match origin'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'An invalid repository selection modified Git configuration.'
+
+        $null = Invoke-TestGit @('remote', 'set-url', '--push', 'origin', 'https://github.com/other-org/demo.git')
+        $before = Get-ConfigSnapshot
+        Assert-Fails { git-profile use unsa -Repository example-org/demo } 'does not match the owner of origin'
+        Assert-True ((git-profile audit .).NextAction -match 'Review the fetch and push destinations') 'Audit did not prioritize the mismatched destination.'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'A mismatched push URL modified Git configuration.'
+        $null = Invoke-TestGit @('config', '--local', '--unset', 'remote.origin.pushurl')
+        $null = Invoke-TestGit @('remote', 'add', 'upstream', 'https://github.com/other-org/demo.git')
+        $null = Invoke-TestGit @('config', '--local', 'remote.pushDefault', 'upstream')
+        $before = Get-ConfigSnapshot
+        Assert-Fails { git-profile use unsa -Repository example-org/demo } 'default push remote'
+        Assert-True ((git-profile audit .).NextAction -match 'remote.pushDefault') 'Audit did not prioritize the push override.'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'A conflicting push remote modified Git configuration.'
+
+        $null = Invoke-TestGit @('config', '--local', '--unset', 'remote.pushDefault')
+        $null = Invoke-TestGit @('config', '--local', 'url.https://university-user@github.com/other-org/demo.git.pushInsteadOf', 'https://university-user@github.com/example-org/demo.git')
+        $before = Get-ConfigSnapshot
+        Assert-Fails { git-profile use unsa -Repository example-org/demo -WhatIf 6>$null } 'rewrite would change'
+        Assert-Fails { git-profile use unsa -Repository example-org/demo } 'rewrite would change'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'A proposed push rewrite modified Git configuration.'
+    }
+    Test-Case 'start prepares a new owned repository and keeps the current branch' {
+        New-TestRepo
+        $null = Invoke-TestGit @('symbolic-ref', 'HEAD', 'refs/heads/main')
+        $before = Get-ConfigSnapshot
+        Invoke-WithAnswers { git-profile start 6>$null } @('')
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'Cancellation changed the new repository.'
+        Invoke-WithAnswers { git-profile start 6>$null } @('y')
+        $before = Get-ConfigSnapshot
+        $summary = (Invoke-WithAnswers { git-profile start 6>&1 }) -join "`n"
+        Assert-True ($summary -match 'Branch\s+: main' -and $summary -match 'Profile\s+: personal' -and
+            $summary -match 'personal-user@github.com/personal-user/demo\.git') 'The start summary missed the branch, profile, or target.'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'Start rewrote valid configuration.'
+    }
+    Test-Case 'start binds a collaborator once, then previews and confirms repairs' {
+        New-TestRepo 'https://github.com/example-org/demo.git'
+        $null = Invoke-TestGit @('symbolic-ref', 'HEAD', 'refs/heads/topic')
+        $before = Get-ConfigSnapshot
+        Invoke-WithAnswers { git-profile start -WhatIf 6>$null } @('2')
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'The collaboration preview wrote Git config.'
+        Invoke-WithAnswers { git-profile start 6>$null } @('2', 'y')
+        $summary = (Invoke-WithAnswers { git-profile start 6>&1 }) -join "`n"
+        Assert-True ($summary -match 'Profile\s+: unsa' -and $summary -match 'Branch\s+: topic') 'Start did not reuse the profile and keep the topic branch.'
+        $null = Invoke-TestGit @('config', '--local', 'user.email', 'changed@example.com')
+        $before = Get-ConfigSnapshot
+        $preview = (Invoke-WithAnswers { git-profile start 6>&1 } @('')) -join "`n"
+        Assert-True ($preview -match 'changed@example\.com -> university@example\.com') 'Start did not preview the identity repair.'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'Declining the repair modified Git config.'
+        Invoke-WithAnswers { git-profile start 6>$null } @('y')
+        git-profile check 6>$null
+        $null = Invoke-TestGit @('config', '--local', 'remote.pushDefault', 'other')
+        Assert-Fails { Invoke-WithAnswers { git-profile start 6>$null } } 'remote\.pushDefault'
+        $null = Invoke-TestGit @('config', '--local', '--unset', 'remote.pushDefault')
+        $null = Invoke-TestGit @('remote', 'set-url', 'origin', 'https://github.com/example-org/other.git')
+        $before = Get-ConfigSnapshot
+        Assert-Fails { Invoke-WithAnswers { git-profile start 6>$null } } 'binding no longer matches'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'Start changed config after detecting a stale destination.'
+    }
     Test-Case 'owner disambiguates two profiles with the same commit identity' {
         $shared = $fixture.Replace('University Example', 'Personal Example').Replace('university@example.com', 'personal@example.com')
         [IO.File]::WriteAllText($fixturePath, $shared)

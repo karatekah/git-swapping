@@ -93,7 +93,7 @@ function Assert-ProfileDestination {
         throw 'Only HTTPS origin URLs on github.com are supported. Remove passwords, query strings, or fragments from the URL.'
     }
     if ($Remote.Owner -ne $Owner) {
-        throw "Repository owner '$($Remote.Owner)' does not match account '$Owner'."
+        throw "Repository owner '$($Remote.Owner)' does not match the owner of origin ('$Owner')."
     }
     if ($Remote.Repo -ne $Repository) {
         throw 'The fetch and push URLs must point to the same repository.'
@@ -184,7 +184,7 @@ function Test-ProfileUrls {
     foreach ($urls in @($effectiveFetch, $effectivePush)) {
         if ($urls.Count -ne 1) { throw 'The proposed origin does not resolve to one fetch and one push URL.' }
         $resolved = Get-ProfileRemote $urls[0]
-        try { Assert-ProfileDestination $resolved $Account $Origin.Repo }
+        try { Assert-ProfileDestination $resolved $Origin.Owner $Origin.Repo }
         catch { throw "A Git URL rewrite would change the proposed origin destination. $($_.Exception.Message)" }
         if ($resolved.Account -ne $Account) {
             throw "A Git URL rewrite would change the username in the proposed origin. Review insteadOf and pushInsteadOf."

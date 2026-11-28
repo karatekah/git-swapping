@@ -4,6 +4,8 @@
 
 - Add `git-profile audit [FOLDER]` to report the expected profile and configuration issues for Git working trees under a folder.
 - Include a `NextAction` for each `Review`, with a validated profile preview or a setting to inspect.
+- Configure a collaborator account per clone with `git-profile use PROFILE -Repository OWNER/REPO`. Automatic selection and local checks honor the saved association.
+- Prepare an owned or shared repository with `git-profile start`. The command confirms configuration changes and keeps the current branch.
 
 ## v0.1.0-alpha.3
 
