@@ -10,9 +10,9 @@
 
 Per-repository Git profiles for PowerShell.
 
-[![v0.1.0-alpha.3](https://img.shields.io/badge/release-v0.1.0--alpha.3-256b56?style=flat-square)](docs/releases/v0.1.0-alpha.3.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/platform-Windows-64748b?style=flat-square)](#requirements) [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-365b8c?style=flat-square)](#requirements)
+[![v0.1.0-alpha.4](https://img.shields.io/badge/release-v0.1.0--alpha.4-256b56?style=flat-square)](docs/releases/v0.1.0-alpha.4.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/platform-Windows-64748b?style=flat-square)](#requirements) [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-365b8c?style=flat-square)](#requirements)
 
-[Quick start](#quick-start) · [Commands](#commands) · [Alpha.3 notes](docs/releases/v0.1.0-alpha.3.md) · [Report a bug](https://github.com/karatekah/git-swapping/issues)
+[Quick start](#quick-start) · [Commands](#commands) · [Alpha.4 notes](docs/releases/v0.1.0-alpha.4.md) · [Report a bug](https://github.com/karatekah/git-swapping/issues)
 
 </div>
 
@@ -23,7 +23,7 @@ Assign a profile once, then work in each project with its own local identity. **
 ## What the alpha includes
 
 - **Local identities.** Set `user.name` and `user.email` inside the repository, preserving global Git settings.
-- **Profile selection.** Match the repository owner or explicitly link a profile to a shared repository in the development version.
+- **Profile selection.** Match the repository owner or explicitly link a profile to a shared repository.
 - **Fetch and push checks.** Inspect both effective URLs and update an explicit push URL when present. Both must point to the same repository.
 - **Complete updates.** Validate before writing, respect Git's config lock and replace the local configuration only after every staged write succeeds.
 - **Useful failures.** Missing remotes, unsupported URLs, conflicting identities and failed commands raise errors instead of printing success.
@@ -40,7 +40,7 @@ The script uses atomic file replacement on the local filesystem. Configuration s
 
 ## Quick start
 
-These instructions use `main`, which includes the installer and interactive profile management introduced in `v0.1.0-alpha.3`.
+These instructions use `main`. Version `v0.1.0-alpha.4` includes `start`, collaborator profiles and `audit`.
 
 ```powershell
 git clone https://github.com/karatekah/git-swapping.git
@@ -62,7 +62,7 @@ git init -b main
 git remote add origin https://github.com/your-account/project.git
 ```
 
-In the development version, run `git-profile start` inside the repository before your first commit. It selects the profile matching the owner of `origin`, previews any changes, and asks before saving. It shows the repository, profile, current branch, and push URL. For a new project on `main`, add your initial files, commit, and publish the branch. Replace `README.md` with the files you created.
+Run `git-profile start` inside the repository before your first commit. It selects the profile matching the owner of `origin`, previews any changes, and asks before saving. It shows the repository, profile, current branch, and push URL. For a new project on `main`, add your initial files, commit, and publish the branch. Replace `README.md` with the files you created.
 
 ```powershell
 git-profile start
@@ -112,7 +112,7 @@ Run `list`, `add`, `edit`, or `remove` from any directory. These commands manage
 
 Errors throw a PowerShell exception; automation can use `try` / `catch`. The function never calls `exit` to close your terminal. `use` confirms that configuration was saved; run `check` to detect additional identity overrides.
 
-In the development version, `git-profile audit 'C:\Projects'` checks the folder and its subfolders offline, with read-only access. It starts in the current folder when you omit the path and skips linked subdirectories. An `OK` result means the local configuration passed the checks. Each `Review` has a `NextAction` to take in that working tree. An identity override or a conflicting remote takes priority. Audit recommends `git-profile use -Auto -WhatIf` after checking the proposed URLs. The following command includes the full reasons.
+`git-profile audit 'C:\Projects'` checks the folder and its subfolders offline, with read-only access. It starts in the current folder when you omit the path and skips linked subdirectories. An `OK` result means the local configuration passed the checks. Each `Review` has a `NextAction` to take in that working tree. An identity override or a conflicting remote takes priority. Audit recommends `git-profile use -Auto -WhatIf` after checking the proposed URLs. The following command includes the full reasons.
 
 ```powershell
 git-profile audit 'C:\Projects' | Where-Object Result -eq 'Review' | Format-List *
@@ -153,7 +153,7 @@ Tests isolate Git configuration and identities, exercise both profiles and verif
 ## Documentation and next steps
 
 - [Spanish overview](docs/es/README.md) · [Italian overview](docs/it/README.md)
-- [Alpha.3 scope and verification](docs/releases/v0.1.0-alpha.3.md)
+- [Alpha.4 scope and verification](docs/releases/v0.1.0-alpha.4.md)
 - [Changelog](CHANGELOG.md)
 - Planned: broader Windows usage feedback. SSH and other providers need separate authentication design before implementation.
 

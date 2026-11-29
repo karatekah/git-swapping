@@ -10,9 +10,9 @@
 
 Perfiles de Git por repositorio desde PowerShell.
 
-[![v0.1.0-alpha.3](https://img.shields.io/badge/release-v0.1.0--alpha.3-256b56?style=flat-square)](../releases/v0.1.0-alpha.3.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/plataforma-Windows-64748b?style=flat-square)](#requisitos)
+[![v0.1.0-alpha.4](https://img.shields.io/badge/release-v0.1.0--alpha.4-256b56?style=flat-square)](../releases/v0.1.0-alpha.4.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/plataforma-Windows-64748b?style=flat-square)](#requisitos)
 
-[Inicio rápido](#inicio-rápido) · [Comandos](#comandos) · [Notas de la alfa.3](../releases/v0.1.0-alpha.3.md) · [Reportar un error](https://github.com/karatekah/git-swapping/issues)
+[Inicio rápido](#inicio-rápido) · [Comandos](#comandos) · [Notas de la alfa.4](../releases/v0.1.0-alpha.4.md) · [Reportar un error](https://github.com/karatekah/git-swapping/issues)
 
 </div>
 
@@ -23,7 +23,7 @@ Asigna un perfil una vez y trabaja en cada proyecto con su identidad local. **Al
 ## Qué incluye la alfa
 
 - Identidad local mediante `user.name` y `user.email`, conservando la configuración global.
-- Selección del perfil por propietario o vinculación explícita a un repositorio compartido en la versión de desarrollo.
+- Selección del perfil por propietario o vinculación explícita a un repositorio compartido.
 - Comprobación de las URLs de descarga y envío; se actualiza también un `pushurl` explícito. Ambas deben apuntar al mismo repositorio.
 - Escrituras preparadas bajo bloqueo y sustitución atómica de la configuración, evitando cambios parciales.
 - Errores reales ante fallos de Git, remotes ausentes, URLs incompatibles o identidades que no coinciden.
@@ -37,7 +37,7 @@ Se admite un repositorio de trabajo normal con una URL de descarga en `origin` y
 
 ## Inicio rápido
 
-Estas instrucciones usan `main`, que incluye el instalador y la gestión interactiva de perfiles introducidos en `v0.1.0-alpha.3`.
+Estas instrucciones usan `main`. La versión `v0.1.0-alpha.4` incluye `start`, los perfiles de colaborador y `audit`.
 
 ```powershell
 git clone https://github.com/karatekah/git-swapping.git
@@ -59,7 +59,7 @@ git init -b main
 git remote add origin https://github.com/tu-cuenta/proyecto.git
 ```
 
-En la versión de desarrollo, ejecuta `git-profile start` dentro del repositorio antes de tu primer commit. Git Swapping selecciona el perfil del propietario de `origin`, previsualiza los ajustes que necesita aplicar y te pide confirmación. Muestra el repositorio, el perfil, la rama actual y la URL de push. Para publicar un proyecto nuevo en `main`, sustituye `README.md` por los archivos que hayas creado:
+Ejecuta `git-profile start` dentro del repositorio antes de tu primer commit. Git Swapping selecciona el perfil del propietario de `origin`, previsualiza los ajustes que necesita aplicar y te pide confirmación. Muestra el repositorio, el perfil, la rama actual y la URL de push. Para publicar un proyecto nuevo en `main`, sustituye `README.md` por los archivos que hayas creado:
 
 ```powershell
 git-profile start
@@ -109,7 +109,7 @@ Ejecuta `list`, `add`, `edit` o `remove` desde cualquier carpeta. Estos comandos
 
 Los errores lanzan excepciones de PowerShell, capturables con `try` / `catch`. La función no cierra tu terminal. `use` confirma que se guardó la configuración; ejecuta `check` para detectar otras opciones que sobrescriban la identidad.
 
-En la versión de desarrollo, `git-profile audit 'C:\Proyectos'` revisa la carpeta y sus subcarpetas sin conexión y en modo de solo lectura. Si omites la ruta, comienza en la carpeta actual. Omite las subcarpetas enlazadas. El resultado `OK` indica que la configuración local pasó las comprobaciones. Cada fila `Review` indica en `NextAction` qué hacer dentro del árbol de trabajo. Un ajuste que sobrescribe la identidad o un conflicto con el remoto tiene prioridad. La auditoría recomienda `git-profile use -Auto -WhatIf` tras validar las URLs propuestas. El siguiente comando incluye los motivos completos.
+`git-profile audit 'C:\Proyectos'` revisa la carpeta y sus subcarpetas sin conexión y en modo de solo lectura. Si omites la ruta, comienza en la carpeta actual. Omite las subcarpetas enlazadas. El resultado `OK` indica que la configuración local pasó las comprobaciones. Cada fila `Review` indica en `NextAction` qué hacer dentro del árbol de trabajo. Un ajuste que sobrescribe la identidad o un conflicto con el remoto tiene prioridad. La auditoría recomienda `git-profile use -Auto -WhatIf` tras validar las URLs propuestas. El siguiente comando incluye los motivos completos.
 
 ```powershell
 git-profile audit 'C:\Proyectos' | Where-Object Result -eq 'Review' | Format-List *
@@ -146,7 +146,7 @@ Las pruebas cubren ambos perfiles, repetición, propietario incorrecto, URLs ind
 
 ## Documentación y próximos pasos
 
-- [Alcance y verificación de la alfa.3](../releases/v0.1.0-alpha.3.md) · [Changelog](../../CHANGELOG.md).
+- [Alcance y verificación de la alfa.4](../releases/v0.1.0-alpha.4.md) · [Changelog](../../CHANGELOG.md).
 - Próximos pasos para probar el flujo en más equipos Windows. SSH y otros proveedores requieren un diseño de autenticación propio.
 
 Si mueves o renombras la copia, ejecuta `install.ps1` desde su nueva ubicación. Respalda `profiles.psd1` antes de eliminar la copia, ya que Git excluye ese archivo.
