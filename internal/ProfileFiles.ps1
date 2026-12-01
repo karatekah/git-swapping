@@ -1,14 +1,19 @@
-function Read-ProfileFile {
+function Read-LocalText {
     param([string]$Path)
 
     try {
-        $content = [IO.File]::ReadAllText($Path, [Text.UTF8Encoding]::new($false, $true))
+        [IO.File]::ReadAllText($Path, [Text.UTF8Encoding]::new($false, $true))
     }
     catch [Text.DecoderFallbackException] {
         $codePage = [Globalization.CultureInfo]::CurrentCulture.TextInfo.ANSICodePage
-        $content = [IO.File]::ReadAllText($Path, [Text.Encoding]::GetEncoding($codePage))
+        [IO.File]::ReadAllText($Path, [Text.Encoding]::GetEncoding($codePage))
     }
+}
 
+function Read-ProfileFile {
+    param([string]$Path)
+
+    $content = Read-LocalText $Path
     $tokens = $null
     $errors = $null
     $ast = [Management.Automation.Language.Parser]::ParseInput($content, [ref]$tokens, [ref]$errors)

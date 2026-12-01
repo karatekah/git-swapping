@@ -116,6 +116,19 @@ try {
         Assert-True ((Get-FileHash -LiteralPath $installerProfilePath).Hash -eq $beforeProfile) 'A second install changed the PowerShell profile.'
         Assert-True ((Get-FileHash -LiteralPath $installerConfig).Hash -eq $beforeConfig) 'A second install changed the accounts.'
     }
+    Test-Case 'installer preserves a UTF-8 PowerShell profile without a BOM' {
+        $utf8Profile = Join-Path $testRoot 'Utf8Host\Microsoft.PowerShell_profile.ps1'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $utf8Profile))
+        $original = "'Jos$([char]0xE9)' | Out-Null" + [Environment]::NewLine
+        [IO.File]::WriteAllText($utf8Profile, $original, [Text.UTF8Encoding]::new($false))
+        $before = (Get-FileHash -LiteralPath $utf8Profile).Hash
+        Invoke-TestInstaller -ShellProfile $utf8Profile
+        $updated = [IO.File]::ReadAllText($utf8Profile)
+        Assert-True ($updated.StartsWith($original, [StringComparison]::Ordinal) -and
+            $updated.Contains('# GithubSwapping loader')) 'The installer did not preserve the existing UTF-8 profile.'
+        $backup = Get-ChildItem -LiteralPath (Split-Path -Parent $utf8Profile) -Filter '*.bak'
+        Assert-True ((Get-FileHash -LiteralPath $backup.FullName).Hash -eq $before) 'The installer changed the backup bytes.'
+    }
     Test-Case 'installer creates and refreshes a managed PowerShell profile' {
         $newHost = Join-Path $testRoot 'NewHost\Microsoft.PowerShell_profile.ps1'
         Invoke-TestInstaller -ShellProfile $newHost
@@ -367,6 +380,39 @@ try {
         $before = Get-ConfigSnapshot
         Assert-Fails { Invoke-WithAnswers { git-profile start 6>$null } } 'binding no longer matches'
         Assert-True ((Get-ConfigSnapshot) -eq $before) 'Start changed config after detecting a stale destination.'
+    }
+    Test-Case 'start rejects effective identity overrides without modifying the clone' {
+        New-TestRepo 'https://github.com/example-org/demo.git'
+        $before = Get-ConfigSnapshot
+        $env:GIT_AUTHOR_EMAIL = 'override@example.com'
+        try {
+            Assert-Fails { Invoke-WithAnswers { git-profile start 6>$null } @('2', 'y') } 'GIT_AUTHOR_EMAIL'
+            Assert-True ((Get-ConfigSnapshot) -eq $before) 'Start saved an invalid identity, remote or collaboration binding.'
+            Assert-True (-not (Test-Path -LiteralPath '.git/config.lock')) 'Start left its lock behind.'
+        }
+        finally { Remove-Item Env:GIT_AUTHOR_EMAIL }
+
+        $null = Invoke-TestGit @('config', '--local', 'extensions.worktreeConfig', 'true')
+        $null = Invoke-TestGit @('config', '--worktree', 'user.email', 'override@example.com')
+        $before = Get-ConfigSnapshot
+        Assert-Fails { Invoke-WithAnswers { git-profile start 6>$null } @('2', 'y') } 'user\.email \[worktree'
+        Assert-True ((Get-ConfigSnapshot) -eq $before) 'Start wrote config despite a worktree override.'
+        $null = Invoke-TestGit @('config', '--worktree', '--unset', 'user.email')
+        Invoke-WithAnswers { git-profile start 6>$null } @('2', 'y')
+        git-profile check 6>$null
+    }
+    Test-Case 'start preserves config when a remote-dependent include overrides the profile' {
+        New-TestRepo 'https://personal-user@github.com/personal-user/demo.git'
+        $null = Invoke-TestGit @('config', '--local', 'user.email', 'old@example.com')
+        $null = Invoke-TestGit @('config', '--file', '.git/identity.config', 'user.email', 'included@example.com')
+        $null = Invoke-TestGit @('config', '--local', 'includeIf.hasconfig:remote.*.url:https://example.invalid/**.path', 'identity.config')
+        $null = Invoke-TestGit @('config', '--global', 'remote.probe.url', 'https://example.invalid/demo')
+        try {
+            $before = Get-ConfigSnapshot
+            Assert-Fails { Invoke-WithAnswers { git-profile start 6>$null } @('y') } 'identity\.config'
+            Assert-True ((Get-ConfigSnapshot) -eq $before) 'Start changed configuration despite a remote-dependent identity override.'
+        }
+        finally { $null = Invoke-TestGit @('config', '--global', '--unset', 'remote.probe.url') }
     }
     Test-Case 'owner disambiguates two profiles with the same commit identity' {
         $shared = $fixture.Replace('University Example', 'Personal Example').Replace('university@example.com', 'personal@example.com')

@@ -10,17 +10,17 @@
 
 Profili Git per repository da PowerShell.
 
-[![v0.1.0-alpha.4](https://img.shields.io/badge/release-v0.1.0--alpha.4-256b56?style=flat-square)](../releases/v0.1.0-alpha.4.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/piattaforma-Windows-64748b?style=flat-square)](#requisiti)
+[![v0.1.0-beta.1](https://img.shields.io/badge/release-v0.1.0--beta.1-256b56?style=flat-square)](../releases/v0.1.0-beta.1.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/piattaforma-Windows-64748b?style=flat-square)](#requisiti)
 
-[Avvio rapido](#avvio-rapido) · [Comandi](#comandi) · [Note alfa.4](../releases/v0.1.0-alpha.4.md) · [Segnala un errore](https://github.com/karatekah/git-swapping/issues)
+[Avvio rapido](#avvio-rapido) · [Comandi](#comandi) · [Note beta.1](../releases/v0.1.0-beta.1.md) · [Segnala un errore](https://github.com/karatekah/git-swapping/issues)
 
 </div>
 
 ---
 
-Assegna un profilo una volta e lavora in ogni progetto con la sua identità locale. **Alfa sperimentale:** remoti GitHub via HTTPS, configurazione locale e controlli espliciti.
+Assegna un profilo una volta e lavora in ogni progetto con la sua identità locale. **Versione beta:** remoti GitHub via HTTPS, configurazione locale e controlli espliciti.
 
-## Funzioni dell'alfa
+## Funzioni della beta
 
 - Identità locale con `user.name` e `user.email`, mantenendo la configurazione globale.
 - Selezione del profilo in base al proprietario o associazione esplicita a un repository condiviso.
@@ -37,10 +37,10 @@ Sono supportati repository di lavoro normali con un URL fetch di `origin` e al m
 
 ## Avvio rapido
 
-Queste istruzioni usano `main`. La versione `v0.1.0-alpha.4` include `start`, i profili per i collaboratori e `audit`.
+Queste istruzioni installano la versione `v0.1.0-beta.1`.
 
 ```powershell
-git clone https://github.com/karatekah/git-swapping.git
+git clone --branch v0.1.0-beta.1 https://github.com/karatekah/git-swapping.git
 cd git-swapping
 .\install.ps1
 git-profile list
@@ -146,7 +146,7 @@ I test coprono entrambi i profili, ripetizione, proprietario errato, URL push se
 
 ## Documentazione e prossimi passi
 
-- [Ambito e verifica dell'alfa.4](../releases/v0.1.0-alpha.4.md) · [Changelog](../../CHANGELOG.md).
+- [Ambito e verifica dell'beta.1](../releases/v0.1.0-beta.1.md) · [Changelog](../../CHANGELOG.md).
 - Prossimi passi per provare il flusso su altri PC Windows. SSH e altri provider richiedono una progettazione specifica dell'autenticazione.
 
 Se sposti o rinomini la copia, esegui `install.ps1` dalla nuova posizione. Salva una copia di `profiles.psd1` prima di eliminare il repository perché Git esclude il file.

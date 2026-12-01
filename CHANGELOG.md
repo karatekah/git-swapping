@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.1.0-beta.1
+
+- Validate the effective author and committer before `git-profile start` replaces the repository configuration.
+- Preserve existing UTF-8 PowerShell profiles without a BOM when installing on Windows PowerShell 5.1.
+
 ## v0.1.0-alpha.4
 
 - Add `git-profile audit [FOLDER]` to report the expected profile and configuration issues for Git working trees under a folder.

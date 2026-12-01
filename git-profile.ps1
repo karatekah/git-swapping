@@ -81,7 +81,6 @@ function git-profile {
         throw 'Profile not found. Run git-profile list.'
     }
     function Write-ProfileStartSummary($Label, $Target, $PushUrl) {
-        git-profile check 6>$null
         $branch = Invoke-ProfileGit @('symbolic-ref', '--quiet', '--short', 'HEAD') -AllowMissing
         if (-not $branch) { $branch = '(detached HEAD)' }
         Write-Host "Repository : $Target"
@@ -142,7 +141,7 @@ function git-profile {
         $push = @(Invoke-ProfileGit @('remote', 'get-url', '--push', '--all', 'origin'))
         if ($fetch.Count -ne 1 -or $push.Count -ne 1) {
             if ($AuditResult) { $AuditResult.NextAction = 'Review the effective fetch and push URLs for origin.' }
-            throw 'This alpha requires exactly one effective fetch URL and one effective push URL.'
+            throw 'Git Swapping requires exactly one effective fetch URL and one effective push URL.'
         }
 
         $parsed = @(foreach ($url in ($rawFetch + $rawPush + $fetch + $push)) { ,(Get-ProfileRemote $url) })
@@ -210,6 +209,7 @@ function git-profile {
             }
             if ($start -and -not $bindRepository -and $name -ceq $p.Name -and $email -ceq $p.Email -and
                 -not @($parsed | Where-Object { $_.Account -ne $p.GitHub }).Count) {
+                git-profile check 6>$null
                 Write-ProfileStartSummary $Profile $originRepository $push[0]
                 return
             }
@@ -250,6 +250,7 @@ function git-profile {
                     $null = Invoke-ProfileGit @('config', '--file', $lockPath, '--replace-all', 'gitswapping.collaboration', "$($p.GitHub)@$originRepository")
                 }
                 $null = Test-ProfileUrls -Settings $settings -Fetch $rawFetch[0] -Push $rawPush[0] -Origin $origin -Account $p.GitHub
+                if ($start) { Assert-ProfilePlannedIdentity $lockPath $Profile $p }
                 [IO.File]::Replace($lockPath, $gitConfigPath, [NullString]::Value)
                 $ownsLock = $false
             }
@@ -332,10 +333,8 @@ function git-profile {
         }
 
         foreach ($role in @('AUTHOR', 'COMMITTER')) {
-            try { $identity = Invoke-ProfileGit @('var', "GIT_$($role)_IDENT") }
-            catch { $identity = '' }
-            if ($identity -match '\A(?<Name>.*) <(?<Email>[^<>]+)> \d+ [+-]\d{4}\z') {
-                $actual = @{ name = $Matches.Name; email = $Matches.Email }
+            $actual = Get-ProfileEffectiveIdentity $role
+            if ($actual) {
                 if ($Action -eq 'status') { Write-Host "Effective $role : $($actual.name) <$($actual.email)>" }
                 if ($p) {
                     foreach ($field in @('name', 'email')) {

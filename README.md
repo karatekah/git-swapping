@@ -10,17 +10,17 @@
 
 Per-repository Git profiles for PowerShell.
 
-[![v0.1.0-alpha.4](https://img.shields.io/badge/release-v0.1.0--alpha.4-256b56?style=flat-square)](docs/releases/v0.1.0-alpha.4.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/platform-Windows-64748b?style=flat-square)](#requirements) [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-365b8c?style=flat-square)](#requirements)
+[![v0.1.0-beta.1](https://img.shields.io/badge/release-v0.1.0--beta.1-256b56?style=flat-square)](docs/releases/v0.1.0-beta.1.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/platform-Windows-64748b?style=flat-square)](#requirements) [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%20%7C%207-365b8c?style=flat-square)](#requirements)
 
-[Quick start](#quick-start) · [Commands](#commands) · [Alpha.4 notes](docs/releases/v0.1.0-alpha.4.md) · [Report a bug](https://github.com/karatekah/git-swapping/issues)
+[Quick start](#quick-start) · [Commands](#commands) · [Beta.1 notes](docs/releases/v0.1.0-beta.1.md) · [Report a bug](https://github.com/karatekah/git-swapping/issues)
 
 </div>
 
 ---
 
-Assign a profile once, then work in each project with its own local identity. **Experimental alpha:** GitHub HTTPS remotes, local configuration and explicit checks.
+Assign a profile once, then work in each project with its own local identity. **Beta release:** GitHub HTTPS remotes, local configuration and explicit checks.
 
-## What the alpha includes
+## What the beta includes
 
 - **Local identities.** Set `user.name` and `user.email` inside the repository, preserving global Git settings.
 - **Profile selection.** Match the repository owner or explicitly link a profile to a shared repository.
@@ -36,14 +36,14 @@ Assign a profile once, then work in each project with its own local identity. **
 - A working GitHub HTTPS authentication setup, such as Git Credential Manager.
 - A normal working repository with one `origin` fetch URL and at most one explicit push URL.
 
-The script uses atomic file replacement on the local filesystem. Configuration symlinks are rejected. Bare repositories, SSH, GitHub Enterprise hosts and multiple URLs are outside this alpha's scope.
+The script uses atomic file replacement on the local filesystem. Configuration symlinks are rejected. Bare repositories, SSH, GitHub Enterprise hosts and multiple URLs are outside the beta's scope.
 
 ## Quick start
 
-These instructions use `main`. Version `v0.1.0-alpha.4` includes `start`, collaborator profiles and `audit`.
+These instructions install the `v0.1.0-beta.1` release.
 
 ```powershell
-git clone https://github.com/karatekah/git-swapping.git
+git clone --branch v0.1.0-beta.1 https://github.com/karatekah/git-swapping.git
 cd git-swapping
 .\install.ps1
 git-profile list
@@ -153,7 +153,7 @@ Tests isolate Git configuration and identities, exercise both profiles and verif
 ## Documentation and next steps
 
 - [Spanish overview](docs/es/README.md) · [Italian overview](docs/it/README.md)
-- [Alpha.4 scope and verification](docs/releases/v0.1.0-alpha.4.md)
+- [Beta.1 scope and verification](docs/releases/v0.1.0-beta.1.md)
 - [Changelog](CHANGELOG.md)
 - Planned: broader Windows usage feedback. SSH and other providers need separate authentication design before implementation.
 

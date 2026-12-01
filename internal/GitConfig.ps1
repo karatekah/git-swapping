@@ -130,11 +130,64 @@ function Get-ProfileIdentitySource {
     [pscustomobject]@{ Source = $source; OverridesUser = $false }
 }
 
+function Get-ProfileEffectiveIdentity {
+    param([string]$Role, [string[]]$Options = @())
+
+    try { $identity = Invoke-ProfileGit ($Options + @('var', "GIT_${Role}_IDENT")) }
+    catch { return }
+    if ($identity -match '\A(?<Name>.*) <(?<Email>[^<>]+)> \d+ [+-]\d{4}\z') {
+        @{ Name = $Matches.Name; Email = $Matches.Email }
+    }
+}
+
+function Assert-ProfilePlannedIdentity {
+    param([string]$ConfigPath, [string]$Label, $AccountProfile)
+
+    foreach ($field in @('name', 'email')) {
+        $key = "user.$field"
+        $current = Get-ProfileGitSetting $key
+        if ($current.Scope -in @('worktree', 'command')) {
+            $effective = $current.Value
+            $source = $current.Source
+        }
+        else {
+            # A standalone file may miss includes activated by remote URLs in another scope.
+            if ($current.Scope -eq 'local' -and $current.Value -cne $AccountProfile[$field]) {
+                $direct = Invoke-ProfileGit @('config', '--local', '--no-includes', '--null', '--show-origin', '--get', $key) -Raw -AllowMissing
+                if ((-not $direct -or $direct.Split([char]0)[0] -cne $current.Origin) -and
+                    (Invoke-ProfileGit @('config', '--name-only', '--get-regexp', '^includeif\.hasconfig:remote\.\*\.url:') -AllowMissing)) {
+                    throw "Effective $key differs from profile '$Label'. Review $($current.Source) and remote-dependent Git includes."
+                }
+            }
+            $effective = Invoke-ProfileGit @('config', '--file', $ConfigPath, '--includes', '--get', $key)
+            $source = "the staged Git configuration for $key"
+        }
+        if ($effective -cne $AccountProfile[$field]) {
+            throw "Effective $key differs from profile '$Label'. Review $source."
+        }
+    }
+
+    # Override the verified user defaults for this Git process only.
+    $options = @('-c', "user.name=$($AccountProfile.Name)", '-c', "user.email=$($AccountProfile.Email)")
+    foreach ($role in @('AUTHOR', 'COMMITTER')) {
+        $actual = Get-ProfileEffectiveIdentity $role $options
+        if (-not $actual) {
+            throw "Git could not resolve the effective $role identity. Run git-profile status to inspect the configuration."
+        }
+        foreach ($field in @('name', 'email')) {
+            if ($actual[$field] -cne $AccountProfile[$field]) {
+                $source = Get-ProfileIdentitySource $role $field
+                throw "Effective $role $field differs from profile '$Label'. Review $($source.Source)."
+            }
+        }
+    }
+}
+
 function Get-ProfileConfigPath {
     $commonDir = Invoke-ProfileGit @('rev-parse', '--git-common-dir')
     $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath((Join-Path $commonDir 'config'))
     if ((Get-Item -LiteralPath $path -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw 'This alpha cannot modify a linked Git config file.'
+        throw 'Git Swapping cannot modify a linked Git config file.'
     }
     $path
 }

@@ -10,17 +10,17 @@
 
 Perfiles de Git por repositorio desde PowerShell.
 
-[![v0.1.0-alpha.4](https://img.shields.io/badge/release-v0.1.0--alpha.4-256b56?style=flat-square)](../releases/v0.1.0-alpha.4.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/plataforma-Windows-64748b?style=flat-square)](#requisitos)
+[![v0.1.0-beta.1](https://img.shields.io/badge/release-v0.1.0--beta.1-256b56?style=flat-square)](../releases/v0.1.0-beta.1.md) [![CI](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/karatekah/git-swapping/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/plataforma-Windows-64748b?style=flat-square)](#requisitos)
 
-[Inicio rápido](#inicio-rápido) · [Comandos](#comandos) · [Notas de la alfa.4](../releases/v0.1.0-alpha.4.md) · [Reportar un error](https://github.com/karatekah/git-swapping/issues)
+[Inicio rápido](#inicio-rápido) · [Comandos](#comandos) · [Notas de la beta.1](../releases/v0.1.0-beta.1.md) · [Reportar un error](https://github.com/karatekah/git-swapping/issues)
 
 </div>
 
 ---
 
-Asigna un perfil una vez y trabaja en cada proyecto con su identidad local. **Alfa experimental:** remotos HTTPS de GitHub, configuración local y verificaciones explícitas.
+Asigna un perfil una vez y trabaja en cada proyecto con su identidad local. **Versión beta:** remotos HTTPS de GitHub, configuración local y verificaciones explícitas.
 
-## Qué incluye la alfa
+## Qué incluye la beta
 
 - Identidad local mediante `user.name` y `user.email`, conservando la configuración global.
 - Selección del perfil por propietario o vinculación explícita a un repositorio compartido.
@@ -33,14 +33,14 @@ Asigna un perfil una vez y trabaja en cada proyecto con su identidad local. **Al
 
 Windows PowerShell 5.1 o PowerShell 7 en Windows; Git 2.31 o posterior en `PATH`; autenticación HTTPS ya configurada, por ejemplo con Git Credential Manager.
 
-Se admite un repositorio de trabajo normal con una URL de descarga en `origin` y como máximo una URL explícita de envío. Esta alfa no admite SSH, repositorios bare, GitHub Enterprise, múltiples URLs ni archivos de configuración que sean enlaces. La sustitución atómica requiere un sistema de archivos local compatible.
+Se admite un repositorio de trabajo normal con una URL de descarga en `origin` y como máximo una URL explícita de envío. Esta beta no admite SSH, repositorios bare, GitHub Enterprise, múltiples URLs ni archivos de configuración que sean enlaces. La sustitución atómica requiere un sistema de archivos local compatible.
 
 ## Inicio rápido
 
-Estas instrucciones usan `main`. La versión `v0.1.0-alpha.4` incluye `start`, los perfiles de colaborador y `audit`.
+Estas instrucciones instalan la versión `v0.1.0-beta.1`.
 
 ```powershell
-git clone https://github.com/karatekah/git-swapping.git
+git clone --branch v0.1.0-beta.1 https://github.com/karatekah/git-swapping.git
 cd git-swapping
 .\install.ps1
 git-profile list
@@ -146,7 +146,7 @@ Las pruebas cubren ambos perfiles, repetición, propietario incorrecto, URLs ind
 
 ## Documentación y próximos pasos
 
-- [Alcance y verificación de la alfa.4](../releases/v0.1.0-alpha.4.md) · [Changelog](../../CHANGELOG.md).
+- [Alcance y verificación de la beta.1](../releases/v0.1.0-beta.1.md) · [Changelog](../../CHANGELOG.md).
 - Próximos pasos para probar el flujo en más equipos Windows. SSH y otros proveedores requieren un diseño de autenticación propio.
 
 Si mueves o renombras la copia, ejecuta `install.ps1` desde su nueva ubicación. Respalda `profiles.psd1` antes de eliminar la copia, ya que Git excluye ese archivo.

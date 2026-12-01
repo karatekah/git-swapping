@@ -32,7 +32,7 @@ foreach ($path in (@($PROFILE.CurrentUserAllHosts, $shellProfilePath) | Select-O
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
     $tokens = $null
     $parseErrors = $null
-    $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$parseErrors)
+    $ast = [Management.Automation.Language.Parser]::ParseInput((Read-LocalText $path), [ref]$tokens, [ref]$parseErrors)
     if ($parseErrors.Count) { throw "Fix the syntax errors in your PowerShell profile and try again: $path" }
     # Recognize the literal dot-source line used by earlier manual installs too.
     if ($ast.Find({
@@ -47,7 +47,7 @@ foreach ($path in (@($PROFILE.CurrentUserAllHosts, $shellProfilePath) | Select-O
 }
 
 if (-not $registered) {
-    $original = if ($profileExists) { [string](Get-Content -LiteralPath $shellProfilePath -Raw) } else { '' }
+    $original = if ($profileExists) { Read-LocalText $shellProfilePath } else { '' }
     $quotedPath = [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($cliPath)
     $loader = "if (Test-Path -LiteralPath '$quotedPath' -PathType Leaf) { . '$quotedPath' } # GithubSwapping loader"
     $managedLine = [regex]::Match($original, '(?m)^if \(Test-Path -LiteralPath [^\r\n]+ # GithubSwapping loader(?=\r?$)')
